@@ -199,6 +199,16 @@ probability from a reference 0.406 to 0.937 and raised alerts on tenure (KS = 0.
 Thresholds of 0.10 and 0.25 for PSI are the conventional starting points, not laws. They should be
 tuned against observed traffic before anyone is paged.
 
+## Validating the save-rate assumption
+
+The threshold economics assume a 30% save rate. [`experiment/`](experiment/) designs the A/B test
+that would measure it: power analysis with the MDE set at break-even (10pp), 950 customers per
+arm, stratified randomisation, a quantified peeking penalty, and a decision rule tied to the
+confidence interval rather than to p < 0.05.
+
+The worked analysis is deliberately a case where the test is significant (p = 0.0045) and the
+campaign still loses money, because the CI lower bound does not clear break-even.
+
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the 13 tests on every push, then builds
