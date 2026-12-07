@@ -1,0 +1,31 @@
+{
+  "mean_abs_shap_top15": {
+    "cat__Contract_Month-to-month": 0.6463199853897095,
+    "num__tenure": 0.3988400101661682,
+    "cat__OnlineSecurity_No": 0.25692999362945557,
+    "num__MonthlyCharges": 0.21455000340938568,
+    "cat__InternetService_Fiber optic": 0.21437999606132507,
+    "cat__TechSupport_No": 0.1718900054693222,
+    "cat__PaymentMethod_Electronic check": 0.16479000449180603,
+    "cat__Contract_Two year": 0.16029000282287598,
+    "num__TotalCharges": 0.13526000082492828,
+    "cat__PaperlessBilling_Yes": 0.10773000121116638,
+    "cat__StreamingMovies_Yes": 0.0849199965596199,
+    "cat__MultipleLines_No": 0.07662999629974365,
+    "cat__OnlineBackup_No": 0.0510299988090992,
+    "cat__Contract_One year": 0.04400999844074249,
+    "cat__Dependents_Yes": 0.03996000066399574
+  },
+  "highest_risk_probability": 0.9632281064987183,
+  "highest_risk_top_contributions": {
+    "num__tenure": 0.8392800092697144,
+    "cat__Contract_Month-to-month": 0.5509399771690369,
+    "num__MonthlyCharges": 0.2572000026702881,
+    "num__TotalCharges": 0.24955999851226807,
+    "cat__InternetService_Fiber optic": 0.19803999364376068,
+    "cat__OnlineSecurity_No": 0.19467000663280487,
+    "cat__TechSupport_No": 0.177389994263649,
+    "cat__PaymentMethod_Electronic check": 0.15804000198841095
+  },
+  "base_value": -0.00028181864763610065
+}

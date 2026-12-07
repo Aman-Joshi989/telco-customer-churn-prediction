@@ -1,8 +1,11 @@
 """Train the churn model, log the run to MLflow, and persist the fitted pipeline."""
-import argparse, json, os
+import argparse, json, os, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import numpy as np, pandas as pd, joblib, mlflow, mlflow.sklearn
+from app.monitoring import build_reference
 from sklearn.model_selection import StratifiedKFold, RandomizedSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
@@ -117,9 +120,12 @@ def main():
         meta = {"threshold": thr, "metrics": metrics, "run_id": run.info.run_id,
                 "numeric_features": num, "categorical_features": cat,
                 "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}}
+        reference = build_reference(X_te, proba)
+        (out / "drift_reference.json").write_text(json.dumps(reference))
         joblib.dump(model, out / "model.joblib")
         (out / "metadata.json").write_text(json.dumps(meta, indent=2))
         mlflow.log_artifact(str(out / "metadata.json"))
+        mlflow.log_artifact(str(out / "drift_reference.json"))
 
         for k, v in metrics.items():
             print(f"{k:>15}: {v:.4f}" if isinstance(v, float) else f"{k:>15}: {v}")

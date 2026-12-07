@@ -1,5 +1,5 @@
 {
-  "threshold": 0.5600000000000002,
+  "threshold": 0.56,
   "metrics": {
     "cv_pr_auc": 0.6709182010722696,
     "test_roc_auc": 0.8457464672298431,
@@ -8,10 +8,10 @@
     "test_recall": 0.7566844919786097,
     "test_f1": 0.6359550561797753,
     "test_brier": 0.16199646890163422,
-    "threshold": 0.5600000000000002,
-    "net_value": 16649.999999999993
+    "threshold": 0.56,
+    "net_value": 16650.0
   },
-  "run_id": "692c2049fc3d42b58caf44e670ac8190",
+  "run_id": "747d4bac66954048b23803d480b5ec49",
   "numeric_features": [
     "SeniorCitizen",
     "tenure",

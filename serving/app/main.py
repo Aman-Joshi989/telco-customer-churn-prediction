@@ -12,6 +12,7 @@ import joblib, pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
+from .monitoring import DriftMonitor
 from .schemas import Customer, Prediction, BatchRequest, BatchResponse
 
 ARTIFACTS = Path(os.getenv("ARTIFACTS_DIR", "artifacts"))
@@ -28,6 +29,7 @@ async def lifespan(_: FastAPI):
     state["model"] = joblib.load(model_path)
     state["meta"] = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     state["threshold"] = float(state["meta"].get("threshold", 0.5))
+    state["monitor"] = DriftMonitor(ARTIFACTS / "drift_reference.json")
     log.info("model loaded, threshold=%.2f", state["threshold"])
     yield
     state.clear()
@@ -49,6 +51,9 @@ def _score(rows: list[dict]) -> list[Prediction]:
     df = pd.DataFrame(rows)
     proba = state["model"].predict_proba(df)[:, 1]
     t = state["threshold"]
+    monitor = state.get("monitor")
+    if monitor is not None:
+        monitor.record(rows, [float(p) for p in proba])
     return [Prediction(churn_probability=round(float(p), 4), churn=bool(p >= t),
                        threshold=t, risk_band=_band(float(p))) for p in proba]
 
@@ -72,6 +77,15 @@ def metadata():
     m = state.get("meta", {})
     return {"threshold": m.get("threshold"), "metrics": m.get("metrics"),
             "run_id": m.get("run_id"), "confusion_matrix": m.get("confusion_matrix")}
+
+
+@app.get("/monitoring/drift", tags=["ops"])
+def drift():
+    """Compare recent scoring traffic against the training reference profile."""
+    monitor = state.get("monitor")
+    if monitor is None:
+        return {"status": "disabled"}
+    return monitor.report()
 
 
 @app.post("/predict", response_model=Prediction, tags=["scoring"])

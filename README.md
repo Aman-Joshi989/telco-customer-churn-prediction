@@ -148,3 +148,53 @@ uvicorn app.main:app --port 8000
 A new fiber customer on a month-to-month contract scores **0.937**; an equivalent customer at 68
 months on a two-year contract scores **0.042**. Seven tests cover the endpoints, input validation
 and that ordering.
+
+---
+
+## Explainability (SHAP)
+
+![SHAP summary](docs/shap_summary.png)
+
+Mean |SHAP| across the held-out set, top 5:
+
+| Feature | mean \|SHAP\| |
+|---|---|
+| Contract: month-to-month | 0.646 |
+| tenure | 0.399 |
+| OnlineSecurity: No | 0.257 |
+| MonthlyCharges | 0.215 |
+| InternetService: Fiber optic | 0.214 |
+
+**SHAP and gain-based importance disagree, and it matters.** XGBoost's built-in importance ranks
+`tenure` eleventh; SHAP ranks it second. Gain measures how often a feature is split on and how much
+it reduces loss at those splits — it is biased toward high-cardinality continuous features in some
+settings and against them in others. SHAP measures each feature's actual contribution to each
+prediction. The SHAP ordering is the one to quote, and tenure being second is substantively right:
+how long someone has been a customer is the second-strongest churn signal after contract type.
+
+A waterfall for the highest-risk customer in the test set (p = 0.963) is in
+[`docs/shap_waterfall_highest_risk.png`](docs/shap_waterfall_highest_risk.png) — tenure contributes
++0.84 and month-to-month contract +0.55 to the log-odds.
+
+## Drift monitoring
+
+The service tracks incoming scoring traffic against a reference profile captured at training time
+(`artifacts/drift_reference.json`).
+
+- **Numeric features** — two-sample Kolmogorov–Smirnov, alerting at p < 0.01
+- **Categorical features** — population stability index, warn at 0.10, alert at 0.25
+- **Prediction drift** — KS on the score distribution itself, which usually moves first
+
+`GET /monitoring/drift` returns per-feature statistics over a rolling 500-request window.
+
+Verified end to end: sending 150 high-risk customers to a running instance moved the mean predicted
+probability from a reference 0.406 to 0.937 and raised alerts on tenure (KS = 0.908), MonthlyCharges
+(KS = 0.824) and 18 other features.
+
+Thresholds of 0.10 and 0.25 for PSI are the conventional starting points, not laws. They should be
+tuned against observed traffic before anyone is paged.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the 13 tests on every push, then builds
+the Docker image, starts the container, waits for the healthcheck and scores a customer through it.
