@@ -35,8 +35,8 @@ Chi-square tests with Cramér's V as the effect size:
 | InternetService | 732.3 | 0.322 |
 | PaymentMethod | 648.1 | 0.303 |
 | … | | |
-| PhoneService | 0.9 | 0.011 (not significant, p = 0.34) |
-| gender | 0.5 | 0.008 (not significant, p = 0.49) |
+| PhoneService | 0.9 | 0.011 (not significant, p = 0.339) |
+| gender | 0.5 | 0.008 (not significant, p = 0.487) |
 
 Contract type dominates. Month-to-month customers churn at **42.7%**, one-year at 11.3%, two-year
 at **2.8%**. Gender and PhoneService are not associated with churn at all — worth stating, because
@@ -53,10 +53,15 @@ Stratified 5-fold cross-validation, scored on average precision:
 | XGBoost | 0.8251 ± 0.0078 | 0.6279 ± 0.0202 |
 | Random Forest | 0.8248 ± 0.0110 | 0.6113 ± 0.0325 |
 
-**Logistic regression beat all three tree ensembles out of the box.** Tuning XGBoost over 30
-candidates lifted it to 0.6709, barely past the untuned linear model. On a dataset this size, with
-mostly categorical drivers and a near-linear relationship to churn, the simple model is the right
-one — and the boosted models cost far more compute to match it.
+**Logistic regression beat all three tree ensembles out of the box** (0.6600). Tuning XGBoost over
+30 candidates lifted it to 0.6709 — ahead, but by 0.011, which is well inside the ±0.02 fold
+standard deviation.
+
+**The deployed model is the tuned XGBoost.** That is a defensible but marginal call, and worth
+being honest about: on this dataset logistic regression is within noise of it, trains in a
+fraction of the time and is far easier to explain. If inference cost or interpretability mattered
+more than a hundredth of PR-AUC, logistic regression would be the better production choice. The
+serving pipeline is model-agnostic — swapping it is a one-line change in `train.py`.
 
 ## Choosing the threshold
 
