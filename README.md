@@ -91,6 +91,12 @@ default. Bootstrapping that difference over 10,000 resamples of the test set giv
 is flat near its optimum, so the value of this analysis is in choosing the threshold deliberately
 and knowing the economics — not in the £300.
 
+Reproduce with:
+
+```bash
+python serving/threshold_bootstrap.py --data <telco.csv> --model artifacts/model.joblib
+```
+
 A three-way split run (60/20/20, threshold picked on a separate validation set) landed on 0.57 and
 scored *below* the 0.5 default on test, which is the same conclusion arrived at another way.
 
