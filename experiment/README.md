@@ -10,6 +10,35 @@ contacted churners are retained. That figure was assumed, not measured, and the 
 £16,650 net-value calculation rests on it. This notebook designs the test that replaces the
 assumption with a number.
 
+## Design parameters
+
+Every value below is produced by `retention_experiment_design.ipynb`; none is quoted from memory.
+
+| Parameter | Value | Source |
+|---|---|---|
+| Baseline retention (control) | **45.2%** | 1 − precision at the operating threshold, held-out test |
+| Assumed save rate (under test) | **30%** | the figure `serving/train.py` assumes |
+| Implied absolute lift if true | **16.4%** | (1 − 0.452) × 0.30 |
+| Break-even absolute lift | **10.0%** | offer cost £50 / LTV £500 |
+| Break-even save rate | **18.2%** | 0.10 / (1 − 0.452) |
+| Minimum detectable effect | **10.0% absolute** | set at break-even |
+| Significance level α | **0.05, one-sided** | pre-specified |
+| Statistical power | **80%** | pre-specified |
+| n for significance at the MDE | 309 per arm | `NormalIndPower.solve_power` |
+| **n for the decision rule** | **950 per arm** | smallest n where P(CI lower bound > 10%) ≥ 0.80 at the assumed 16.4% lift |
+| Total enrolled | 1,900 | 950 × 2 |
+| Offer spend | £47,500 | 950 × £50, treatment arm only |
+| Randomisation | deterministic hash of customer_id, 50/50 | reproducible, no re-randomisation across waves |
+| Stratified on | contract type, risk decile | the dominant driver and the model's own risk summary |
+| Primary outcome | 90-day retention | pre-specified |
+| Decision rule | roll out iff 95% CI lower bound > 10.0% | economic, not statistical |
+
+**Why 950 and not 309.** Powering for significance at the MDE needs 309 per arm. But the decision
+rule is stricter than significance: the confidence interval's *lower bound* must clear break-even.
+950 is the smallest sample at which that happens 80% of the time if the true lift is the assumed
+16.4%. Designing against the decision rather than against p < 0.05 is the whole point — a
+significant but unprofitable result is not a reason to roll anything out.
+
 ## Design
 
 | | |
