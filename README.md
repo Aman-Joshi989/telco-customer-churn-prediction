@@ -1,0 +1,122 @@
+# Customer Churn Prediction — IBM Telco
+
+Predicting which telecom customers will churn, and choosing who to spend retention budget on.
+
+**Headline result:** tuned XGBoost reaches **PR-AUC 0.663** and **ROC-AUC 0.846** on held-out data,
+against a PR-AUC floor of 0.265. At the value-maximising threshold it catches **76% of churners**
+at 55% precision.
+
+---
+
+## Data
+
+[IBM Telco Customer Churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) —
+7,043 customers, 20 features, 26.5% churn rate.
+
+`TotalCharges` ships as text with 11 blank strings. All 11 are customers with `tenure = 0`, i.e.
+never billed, so they are filled with 0 rather than the column median — the median would invent a
+billing history for customers who have none.
+
+## Why not accuracy
+
+A classifier that predicts "nobody churns" scores **73.5% accuracy** and catches **zero** churners.
+Accuracy is not a useful objective on a 26.5% positive class, so everything here is scored on
+PR-AUC, whose floor is the churn rate (0.265).
+
+## Which features matter
+
+Chi-square tests with Cramér's V as the effect size:
+
+| Feature | χ² | Cramér's V |
+|---|---|---|
+| Contract | 1184.6 | 0.410 |
+| OnlineSecurity | 850.0 | 0.347 |
+| TechSupport | 828.2 | 0.343 |
+| InternetService | 732.3 | 0.322 |
+| PaymentMethod | 648.1 | 0.303 |
+| … | | |
+| PhoneService | 0.9 | 0.011 (not significant, p = 0.34) |
+| gender | 0.5 | 0.008 (not significant, p = 0.49) |
+
+Contract type dominates. Month-to-month customers churn at **42.7%**, one-year at 11.3%, two-year
+at **2.8%**. Gender and PhoneService are not associated with churn at all — worth stating, because
+reporting what *doesn't* predict is as useful as reporting what does.
+
+## Models
+
+Stratified 5-fold cross-validation, scored on average precision:
+
+| Model | ROC-AUC | PR-AUC |
+|---|---|---|
+| **Logistic Regression** | 0.8459 ± 0.0124 | **0.6600** ± 0.0196 |
+| LightGBM | 0.8383 ± 0.0080 | 0.6497 ± 0.0215 |
+| XGBoost | 0.8251 ± 0.0078 | 0.6279 ± 0.0202 |
+| Random Forest | 0.8248 ± 0.0110 | 0.6113 ± 0.0325 |
+
+**Logistic regression beat all three tree ensembles out of the box.** Tuning XGBoost over 30
+candidates lifted it to 0.6709, barely past the untuned linear model. On a dataset this size, with
+mostly categorical drivers and a near-linear relationship to churn, the simple model is the right
+one — and the boosted models cost far more compute to match it.
+
+## Choosing the threshold
+
+0.5 is a default, not a decision. With a £50 retention offer, £500 customer LTV and an assumed 30%
+save rate, net value is maximised at **threshold 0.56**:
+
+| | |
+|---|---|
+| Customers contacted | 516 |
+| Churners caught | 283 of 374 |
+| Precision | 0.548 |
+| Recall | 0.757 |
+| Net value | £16,650 |
+
+The 0.5 default yields £16,350 — the curve is flat near the optimum, which is itself the finding:
+the exact threshold matters less than being deliberate about choosing one.
+
+## Held-out performance at threshold 0.56
+
+| Metric | Value |
+|---|---|
+| ROC-AUC | 0.8457 |
+| PR-AUC | 0.6626 |
+| Precision | 0.5484 |
+| Recall | 0.7567 |
+| F1 | 0.6360 |
+| Brier score | 0.1620 |
+
+Calibration is checked explicitly — the threshold economics above are only valid if a predicted
+0.7 corresponds to roughly 70% observed churn.
+
+## Top predictors
+
+`Contract_Month-to-month` (0.443 importance, far ahead of everything else), `OnlineSecurity_No`,
+`InternetService_Fiber optic`, `TechSupport_No`.
+
+The story is coherent: customers on rolling contracts, without support add-ons, on fiber.
+
+## What this supports
+
+Rank customers by churn probability and contact the top segment. At 55% precision, roughly one in
+two contacted customers is a genuine churn risk — workable for a £50 offer, not workable if the
+intervention were expensive.
+
+## Limitations
+
+1. A static snapshot with no time dimension. There is no way to validate on a future period, so
+   this cannot be called a forecast the way a time-split model can.
+2. The 30% save rate is assumed, not measured. Net-value figures move linearly with it and should
+   be treated as illustrative until a holdout test measures the real rate.
+3. 7,043 rows from one telecom. Nothing here shows the drivers generalise.
+4. No causal claim. Month-to-month contracts predict churn; moving a customer onto an annual
+   contract would not necessarily prevent it.
+
+## Reproducing
+
+```bash
+pip install pandas numpy scikit-learn xgboost lightgbm matplotlib seaborn scipy
+# download the CSV from the Kaggle link above, place it beside the notebook
+jupyter notebook telco_churn_prediction.ipynb
+```
+
+Seed fixed at 42.
