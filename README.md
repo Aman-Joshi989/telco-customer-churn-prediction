@@ -120,3 +120,31 @@ jupyter notebook telco_churn_prediction.ipynb
 ```
 
 Seed fixed at 42.
+
+---
+
+## Serving
+
+The model is wrapped in a FastAPI service with MLflow tracking and a Docker setup — see
+[`serving/DEPLOYMENT.md`](serving/DEPLOYMENT.md).
+
+The operating threshold (0.56, chosen on retention economics) is written to
+`artifacts/metadata.json` at training time and read by the API at startup, so the deployed
+decision matches the analysis rather than silently reverting to 0.5.
+
+```bash
+cd serving
+python train.py --data ../WA_Fn-UseC_-Telco-Customer-Churn.csv --out artifacts
+uvicorn app.main:app --port 8000
+```
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | liveness and active threshold |
+| GET | `/metadata` | training metrics and MLflow run id |
+| POST | `/predict` | score one customer |
+| POST | `/predict/batch` | score up to 1,000 |
+
+A new fiber customer on a month-to-month contract scores **0.937**; an equivalent customer at 68
+months on a two-year contract scores **0.042**. Seven tests cover the endpoints, input validation
+and that ordering.

@@ -1,0 +1,44 @@
+{
+  "threshold": 0.5600000000000002,
+  "metrics": {
+    "cv_pr_auc": 0.6709182010722696,
+    "test_roc_auc": 0.8457464672298431,
+    "test_pr_auc": 0.6626315893312512,
+    "test_precision": 0.5484496124031008,
+    "test_recall": 0.7566844919786097,
+    "test_f1": 0.6359550561797753,
+    "test_brier": 0.16199646890163422,
+    "threshold": 0.5600000000000002,
+    "net_value": 16649.999999999993
+  },
+  "run_id": "692c2049fc3d42b58caf44e670ac8190",
+  "numeric_features": [
+    "SeniorCitizen",
+    "tenure",
+    "MonthlyCharges",
+    "TotalCharges"
+  ],
+  "categorical_features": [
+    "gender",
+    "Partner",
+    "Dependents",
+    "PhoneService",
+    "MultipleLines",
+    "InternetService",
+    "OnlineSecurity",
+    "OnlineBackup",
+    "DeviceProtection",
+    "TechSupport",
+    "StreamingTV",
+    "StreamingMovies",
+    "Contract",
+    "PaperlessBilling",
+    "PaymentMethod"
+  ],
+  "confusion_matrix": {
+    "tn": 802,
+    "fp": 233,
+    "fn": 91,
+    "tp": 283
+  }
+}
