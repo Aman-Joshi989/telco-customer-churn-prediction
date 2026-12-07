@@ -65,7 +65,9 @@ serving pipeline is model-agnostic — swapping it is a one-line change in `trai
 
 ## Choosing the threshold
 
-0.5 is a default, not a decision. With a £50 retention offer, £500 customer LTV and an assumed 30%
+0.5 is a default, not a decision. **The threshold is selected from out-of-fold predictions on the
+training set and frozen before the test set is touched once.** Choosing it on test outcomes and
+then reporting the financial value of those same customers would be optimistically biased. With a £50 retention offer, £500 customer LTV and an assumed 30%
 save rate, net value is maximised at **threshold 0.56**:
 
 | | |
@@ -76,8 +78,21 @@ save rate, net value is maximised at **threshold 0.56**:
 | Recall | 0.757 |
 | Net value | £16,650 |
 
-The 0.5 default yields £16,350 — the curve is flat near the optimum, which is itself the finding:
-the exact threshold matters less than being deliberate about choosing one.
+On the held-out test set the frozen threshold returns **£16,650** against **£16,350** at the 0.5
+default. Bootstrapping that difference over 10,000 resamples of the test set gives:
+
+| | |
+|---|---|
+| Mean difference | +£299 |
+| 95% CI | **[−£800, +£1,350]** |
+| P(tuned beats 0.5) | 0.70 |
+
+**The gain is not distinguishable from noise and is not claimed as an uplift.** The net-value curve
+is flat near its optimum, so the value of this analysis is in choosing the threshold deliberately
+and knowing the economics — not in the £300.
+
+A three-way split run (60/20/20, threshold picked on a separate validation set) landed on 0.57 and
+scored *below* the 0.5 default on test, which is the same conclusion arrived at another way.
 
 ## Held-out performance at threshold 0.56
 

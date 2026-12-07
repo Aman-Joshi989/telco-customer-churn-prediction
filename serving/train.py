@@ -6,7 +6,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np, pandas as pd, joblib, mlflow, mlflow.sklearn
 from app.monitoring import build_reference
-from sklearn.model_selection import StratifiedKFold, RandomizedSearchCV, train_test_split
+from sklearn.model_selection import (StratifiedKFold, RandomizedSearchCV,
+                                     train_test_split, cross_val_predict)
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -69,8 +70,12 @@ def main():
     mlflow.set_experiment("telco-churn")
 
     X, y = load(a.data)
+    # Standard 80/20 split. The threshold is chosen from OUT-OF-FOLD predictions on
+    # the training set, never from the test set: selecting a threshold on test and
+    # then reporting its value on the same rows is optimistically biased.
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y,
                                               random_state=RANDOM_STATE)
+    print(f"train {len(X_tr):,}  test {len(X_te):,}")
     pos_weight = float((y_tr == 0).sum() / (y_tr == 1).sum())
     pipe, num, cat = build_pipeline(X_tr, pos_weight)
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
@@ -91,20 +96,37 @@ def main():
         search.fit(X_tr, y_tr)
         model = search.best_estimator_
 
+        # 1. choose the threshold from out-of-fold predictions on the TRAINING set
+        proba_oof = cross_val_predict(model, X_tr, y_tr, cv=cv,
+                                      method="predict_proba", n_jobs=-1)[:, 1]
+        thr, net_value_oof = pick_threshold(y_tr.values, proba_oof)
+        print(f"threshold {thr:.2f} chosen on out-of-fold training predictions")
+
+        # 2. freeze it, then evaluate once on the untouched test set
         proba = model.predict_proba(X_te)[:, 1]
-        thr, net_value = pick_threshold(y_te.values, proba)
         pred = (proba >= thr).astype(int)
+        tp_t = int(((pred == 1) & (y_te == 1)).sum())
+        fp_t = int(((pred == 1) & (y_te == 0)).sum())
+        net_value_test = tp_t * SAVE_RATE * CUSTOMER_LTV - (tp_t + fp_t) * OFFER_COST
+        # what the lazy default would have produced on the same test set
+        pred_05 = (proba >= 0.5).astype(int)
+        tp5 = int(((pred_05 == 1) & (y_te == 1)).sum())
+        fp5 = int(((pred_05 == 1) & (y_te == 0)).sum())
+        net_value_05 = tp5 * SAVE_RATE * CUSTOMER_LTV - (tp5 + fp5) * OFFER_COST
 
         metrics = {
             "cv_pr_auc":   float(search.best_score_),
+            "oof_pr_auc":  float(average_precision_score(y_tr, proba_oof)),
             "test_roc_auc": float(roc_auc_score(y_te, proba)),
             "test_pr_auc":  float(average_precision_score(y_te, proba)),
             "test_precision": float(precision_score(y_te, pred)),
             "test_recall":    float(recall_score(y_te, pred)),
             "test_f1":        float(f1_score(y_te, pred)),
             "test_brier":     float(brier_score_loss(y_te, proba)),
-            "threshold":      thr,
-            "net_value":      net_value,
+            "threshold":           thr,
+            "net_value_oof_train": net_value_oof,
+            "net_value_test":       float(net_value_test),
+            "net_value_test_at_0.5": float(net_value_05),
         }
         mlflow.log_params({k.replace("clf__", ""): v for k, v in search.best_params_.items()})
         mlflow.log_params({"n_iter": a.n_iter, "scale_pos_weight": round(pos_weight, 4),
@@ -117,7 +139,9 @@ def main():
         )
 
         tn, fp, fn, tp = confusion_matrix(y_te, pred).ravel()
-        meta = {"threshold": thr, "metrics": metrics, "run_id": run.info.run_id,
+        meta = {"threshold": thr,
+                "threshold_selected_on": "out-of-fold predictions on the training set; frozen before test evaluation",
+                "metrics": metrics, "run_id": run.info.run_id,
                 "numeric_features": num, "categorical_features": cat,
                 "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}}
         reference = build_reference(X_te, proba)
