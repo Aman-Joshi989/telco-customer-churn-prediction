@@ -224,6 +224,12 @@ confidence interval rather than to p < 0.05.
 The worked analysis is deliberately a case where the test is significant (p = 0.0045) and the
 campaign still loses money, because the CI lower bound does not clear break-even.
 
+## Model card, monitoring and retraining
+
+[`serving/MODEL_CARD.md`](serving/MODEL_CARD.md) documents intended use, limitations, the monitoring
+signals and thresholds, and the retraining policy — scheduled quarterly, with drift, calibration,
+performance and upstream-change triggers, plus the promotion and rollback procedure.
+
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the 13 tests on every push, then builds
